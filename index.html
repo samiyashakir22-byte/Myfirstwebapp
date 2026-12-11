@@ -1,0 +1,365 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>ExactSize Compressor — Zero-Blur PDF, Word &amp; Image Optimizer</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="style.css" />
+
+  <!-- Client-side PDF, Word (.docx), and Rendering Libraries -->
+  <script src="https://unpkg.com/pdf-lib@1.17.1/dist/pdf-lib.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js"></script>
+  <script src="https://unpkg.com/mammoth@1.8.0/mammoth.browser.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <script>
+    if (window.pdfjsLib) {
+      pdfjsLib.GlobalWorkerOptions.workerSrc =
+        "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+    }
+  </script>
+  <script src="compressor.js" defer></script>
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-badge" aria-hidden="true">FC</div>
+      <div>
+        <h1>ExactSize File Compressor</h1>
+        <p class="subtitle">Zero-Blur PDF, Word (.docx) &amp; Image Compressor · 100% Client-Side</p>
+      </div>
+    </div>
+    <div class="privacy-pill">Private Browser Engine · Zero Server Upload</div>
+  </header>
+
+  <main class="container">
+    <!-- Upload Limits Bar -->
+    <section class="limits-bar" aria-label="Upload size limits">
+      <div class="limit-item">
+        <span class="limit-label">PDF &amp; Word (.docx) Limit</span>
+        <strong id="limitDocText">Max 500 MB (0.5 GB)</strong>
+      </div>
+      <div class="limit-item">
+        <span class="limit-label">Image (JPG / PNG / WebP) Limit</span>
+        <strong id="limitImgText">Max 10,240 KB (10 MB)</strong>
+      </div>
+      <div class="limit-item">
+        <span class="limit-label">Batch Queue Limit</span>
+        <strong id="limitBatchText">Up to 20 files</strong>
+      </div>
+    </section>
+
+    <!-- Upload Limit / Validation Alert -->
+    <div id="limitAlert" class="alert-banner" role="alert" hidden>
+      <div>
+        <strong>Upload Limit / Format Notice</strong>
+        <p id="limitAlertText"></p>
+      </div>
+      <button type="button" id="dismissAlertBtn" class="btn-secondary">Dismiss</button>
+    </div>
+
+    <!-- Step 1 & Step 2: Upload & Exact Percentage Controls -->
+    <section class="card controls-grid" aria-label="Upload and compression settings">
+      <div class="upload-col">
+        <div id="dropZone" class="dropzone" tabindex="0" role="button" aria-label="Upload files">
+          <div class="drop-icon" aria-hidden="true">⬆</div>
+          <strong>Step 1: Upload Your File(s)</strong>
+          <span>Drag &amp; drop or browse · PDF, DOCX, JPG, PNG, WebP</span>
+          <span class="limit-sub">Limits: PDF &amp; Word ≤ 500 MB · Images ≤ 10,240 KB (10 MB)</span>
+          <span class="drop-btn-wrap">
+            <button type="button" id="chooseFileBtn" class="btn-secondary">Choose File(s)</button>
+          </span>
+        </div>
+        <input
+          id="fileInput"
+          type="file"
+          accept=".pdf,.docx,.jpg,.jpeg,.png,.webp,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,image/jpeg,image/png,image/webp"
+          multiple
+          hidden
+        />
+
+        <!-- Live Percentage & Time Countdown Progress Bar -->
+        <div id="loadingBox" class="loading-box" hidden>
+          <div class="loading-top">
+            <span id="loadingStep">Preparing…</span>
+            <strong id="loadingPct">0% Done · 100% Left</strong>
+          </div>
+          <div class="loading-track">
+            <div id="loadingFill" class="loading-fill"></div>
+          </div>
+          <div class="loading-top loading-meta">
+            <span id="elapsedTimeText">Elapsed: 0.0s</span>
+            <span id="etaTimeText">Remaining: calculating…</span>
+          </div>
+        </div>
+
+        <p id="statusMsg" class="status-msg" role="status" aria-live="polite"></p>
+      </div>
+
+      <div class="settings-col">
+        <div class="step-header">
+          <span class="field-label">Step 2: Select How Much to Reduce</span>
+          <div class="mode-tabs" role="tablist" aria-label="Target mode">
+            <button type="button" id="tabPct" class="mode-tab active" role="tab" aria-selected="true">
+              Reduce by %
+            </button>
+            <button type="button" id="tabSize" class="mode-tab" role="tab" aria-selected="false">
+              Exact MB / KB
+            </button>
+          </div>
+        </div>
+
+        <!-- Percentage Mode Panel -->
+        <div id="pctModePanel" class="target-panel">
+          <div class="pct-control-row">
+            <input
+              id="pctRange"
+              type="range"
+              min="5"
+              max="50"
+              step="1"
+              value="50"
+              aria-label="Reduction percentage slider"
+            />
+            <div class="pct-number-wrap">
+              <input
+                id="pctInput"
+                type="number"
+                min="5"
+                max="50"
+                step="1"
+                value="50"
+                aria-label="Reduction percentage number"
+              />
+              <span>%</span>
+            </div>
+          </div>
+
+          <div class="preset-row" aria-label="Quick reduction percentages">
+            <button type="button" class="chip" data-pct="10">10% Off</button>
+            <button type="button" class="chip" data-pct="25">25% Off</button>
+            <button type="button" class="chip active-chip" data-pct="50">50% (Half Size)</button>
+          </div>
+        </div>
+
+        <!-- Exact Size Mode Panel -->
+        <div id="sizeModePanel" class="target-panel" hidden>
+          <div class="input-row">
+            <input id="targetVal" type="number" min="0.01" step="any" value="2" placeholder="Target size" aria-label="Target file size" />
+            <select id="targetUnit" aria-label="Size unit">
+              <option value="MB" selected>MB</option>
+              <option value="KB">KB</option>
+            </select>
+          </div>
+
+          <div class="preset-row" style="margin-top: 10px;" aria-label="Quick size limits">
+            <button type="button" class="chip" data-val="3" data-unit="MB">3 MB</button>
+            <button type="button" class="chip" data-val="2" data-unit="MB">2 MB</button>
+            <button type="button" class="chip" data-val="1" data-unit="MB">1 MB</button>
+            <button type="button" class="chip" data-val="500" data-unit="KB">500 KB</button>
+            <button type="button" class="chip" data-val="200" data-unit="KB">200 KB</button>
+          </div>
+        </div>
+
+        <!-- Live Target Preview Pill -->
+        <div id="targetPreviewBox" class="target-preview" hidden>
+          <div>
+            <span id="targetPreviewLabel">Selected File Target:</span>
+            <strong id="targetPreviewText">—</strong>
+          </div>
+          <button type="button" id="applyAllTargetBtn" class="chip" hidden>Apply to All Files</button>
+        </div>
+
+        <!-- Contextual Options -->
+        <div class="feature-checks">
+          <label class="checkbox-row">
+            <input type="checkbox" id="autoDownloadChk" checked />
+            <span>Auto-download compressed file as soon as compression finishes</span>
+          </label>
+          <label class="checkbox-row" id="pageRangeToggleRow" hidden>
+            <input type="checkbox" id="enablePageRangeChk" />
+            <span>Extract only specific PDF pages (optional — leave unchecked to keep every page)</span>
+          </label>
+          <div class="feature-box" id="pageRangeBox" hidden>
+            <label for="pageRangeInput" class="mini-label">
+              Enter PDF page numbers to keep
+            </label>
+            <input
+              id="pageRangeInput"
+              type="text"
+              class="text-input"
+              placeholder="e.g. 1-5, 8, 12-15"
+            />
+          </div>
+          <label class="checkbox-row" id="docToPdfRow" hidden>
+            <input type="checkbox" id="convertDocToPdfChk" />
+            <span>Convert Word (.docx) into compressed PDF instead of native format</span>
+          </label>
+          <label class="checkbox-row" id="imgToPdfRow" hidden>
+            <input type="checkbox" id="convertImgToPdfChk" />
+            <span>Convert uploaded image(s) into compressed PDF</span>
+          </label>
+          <label class="checkbox-row" id="mergeImagesRow" hidden>
+            <input type="checkbox" id="mergeImagesChk" />
+            <span><strong>Merge all uploaded images into 1 single PDF</strong></span>
+          </label>
+        </div>
+
+        <p class="format-note">
+          <strong>Zero-Blur Guarantee:</strong>
+          PDFs preserve vector text, layout, and every page untouched while calibrating embedded media streams to your exact target. If your requested reduction would cause blur or rasterization, you will get a clear warning before any quality loss happens.
+        </p>
+
+        <div class="compress-cta-row">
+          <button type="button" id="compressBtn" class="btn-primary btn-large" disabled>
+            Step 3: Compress to Exact Target &amp; Download
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Quality / Blur Warning Banner -->
+    <section class="card warning-card" id="compromiseCard" hidden>
+      <div class="warning-head">
+        <strong>⚠ Blur &amp; Quality Warning — Target Too Aggressive for Zero-Blur</strong>
+      </div>
+      <p id="compromiseText" class="warning-body"></p>
+      <div class="action-row" style="margin-top: 14px;">
+        <button type="button" id="useSafeSizeBtn" class="btn-primary">
+          Use Safe Zero-Blur Size (Recommended)
+        </button>
+        <button type="button" id="proceedCompromiseBtn" class="btn-secondary">
+          Force Exact Target Anyway (May Blur)
+        </button>
+      </div>
+    </section>
+
+    <!-- Optimization Metrics & Gauge -->
+    <section class="card" id="summaryCard" hidden>
+      <div class="summary-top">
+        <div>
+          <h2 id="selectedTitle">Selected File</h2>
+          <p id="selectedMeta" class="muted"></p>
+        </div>
+        <div class="summary-actions">
+          <span id="stateBadge" class="badge">Ready</span>
+          <button type="button" id="downloadSelectedBtn" class="btn-primary" hidden>Download File</button>
+        </div>
+      </div>
+
+      <div class="meter-wrap">
+        <div class="meter-track">
+          <div id="meterFill" class="meter-fill"></div>
+        </div>
+        <div class="meter-labels">
+          <span id="meterLeft">0 KB</span>
+          <span id="meterRight">Target: 50% Reduction</span>
+        </div>
+      </div>
+
+      <div class="kpi-grid">
+        <div class="kpi">
+          <span>Original Size</span>
+          <strong id="kpiOrig">—</strong>
+        </div>
+        <div class="kpi">
+          <span>Compressed Size</span>
+          <strong id="kpiOut">—</strong>
+        </div>
+        <div class="kpi">
+          <span>Exact Reduction</span>
+          <strong id="kpiSaved">—</strong>
+        </div>
+        <div class="kpi">
+          <span>Method &amp; Time</span>
+          <strong id="kpiSpec">—</strong>
+        </div>
+      </div>
+
+      <p id="detailNote" class="note-banner" hidden></p>
+    </section>
+
+    <!-- Side-by-Side Page Clarity Inspector -->
+    <section class="card" id="compareCard" hidden>
+      <div class="card-head">
+        <h2>Page-by-Page Clarity Inspector (Side-by-Side Synced Zoom)</h2>
+        <div class="inspector-controls">
+          <label class="zoom-ctl" id="pageSelectWrap" hidden>
+            Jump to Page
+            <select id="pageSelect" aria-label="Jump to PDF page"></select>
+          </label>
+          <label class="zoom-ctl">
+            Zoom
+            <input id="zoomRange" type="range" min="2" max="5" step="0.5" value="3" />
+            <output id="zoomOut">3×</output>
+          </label>
+        </div>
+      </div>
+      <p class="muted small-gap">
+        Hover over any page to inspect text &amp; image sharpness side-by-side at 3×–5× magnification.
+      </p>
+
+      <div class="compare-grid">
+        <div class="compare-col">
+          <div class="col-header">Original File</div>
+          <div class="pages-scroller" id="beforeScroller"></div>
+        </div>
+        <div class="compare-col">
+          <div class="col-header">Compressed Output</div>
+          <div class="pages-scroller" id="afterScroller"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Batch Queue & Summary Report -->
+    <section class="card" id="queueCard" hidden>
+      <div class="card-head">
+        <h2>File Queue &amp; Batch Report</h2>
+        <div class="action-row">
+          <button type="button" id="clearBtn" class="btn-outline-danger">Clear All</button>
+          <button type="button" id="zipBtn" class="btn-primary">Download All (ZIP)</button>
+        </div>
+      </div>
+
+      <div id="batchReportBox" class="batch-report" hidden>
+        <div class="report-stat">
+          <span>Files Processed</span>
+          <strong id="repFiles">0</strong>
+        </div>
+        <div class="report-stat">
+          <span>Total Original</span>
+          <strong id="repOrig">0 KB</strong>
+        </div>
+        <div class="report-stat">
+          <span>Total Compressed</span>
+          <strong id="repOut">0 KB</strong>
+        </div>
+        <div class="report-stat highlight">
+          <span>Total Space Saved</span>
+          <strong id="repSaved">0 KB (0%)</strong>
+        </div>
+      </div>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>File Name</th>
+              <th>Target</th>
+              <th>Original</th>
+              <th>Compressed</th>
+              <th>Reduction / Method</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody id="queueBody"></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+</body>
+</html>
